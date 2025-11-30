@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import confetti from 'canvas-confetti'; // ライブラリをインポート
 import { calculateWinner, getBestMove } from '../utils/logic';
 
 const Square = ({ value, onSquareClick, isWinningSquare }) => {
@@ -14,38 +15,65 @@ const Square = ({ value, onSquareClick, isWinningSquare }) => {
 
 const Game = ({ mode, onBack }) => {
   const [squares, setSquares] = useState(Array(9).fill(null));
-  const [xIsNext, setXIsNext] = useState(true); // trueならX(Human)の番
+  const [xIsNext, setXIsNext] = useState(true);
   const [isAiThinking, setIsAiThinking] = useState(false);
 
   const winner = calculateWinner(squares);
   const isDraw = !winner && squares.every(Boolean);
 
-  // --- AIのターン制御 ---
+  // --- 花吹雪エフェクト (新規追加) ---
   useEffect(() => {
-    // 1人用モード かつ 決着がついていない かつ AI(O)のターン かつ AI思考中でない場合
+    if (winner) {
+      // 勝者が出たら花吹雪を発射！
+      triggerConfetti();
+    }
+  }, [winner]); // winnerの値が変わるたびに実行される
+
+  const triggerConfetti = () => {
+    // 画面の左右から中央に向けて発射する設定
+    const count = 200;
+    const defaults = {
+      origin: { y: 0.7 },
+      zIndex: 1000, // パネルより手前に表示
+    };
+
+    function fire(particleRatio, opts) {
+      confetti({
+        ...defaults,
+        ...opts,
+        particleCount: Math.floor(count * particleRatio)
+      });
+    }
+
+    fire(0.25, { spread: 26, startVelocity: 55 });
+    fire(0.2, { spread: 60 });
+    fire(0.35, { spread: 100, decay: 0.91, scalar: 0.8 });
+    fire(0.1, { spread: 120, startVelocity: 25, decay: 0.92, scalar: 1.2 });
+    fire(0.1, { spread: 120, startVelocity: 45 });
+  };
+  // ------------------------------------
+
+  // AIのターン制御
+  useEffect(() => {
     if (mode === 'solo' && !xIsNext && !winner && !isDraw && !isAiThinking) {
-      // 少しだけ待ってから打つ（人間味を出すため）
       const timeOutId = setTimeout(() => {
         setIsAiThinking(true);
-        const bestMove = getBestMove([...squares]); // AIに考えさせる
+        const bestMove = getBestMove([...squares]);
         if (bestMove !== -1) {
           handleMove(bestMove);
         }
         setIsAiThinking(false);
-      }, 600); // 0.6秒待つ
+      }, 600);
 
       return () => clearTimeout(timeOutId);
     }
   }, [xIsNext, mode, winner, isDraw]);
 
-  // マスをクリックした時の処理
   const handleClick = (i) => {
-    // 既に埋まっている、勝者がいる、またはAIが思考中なら何もしない
     if (squares[i] || winner || (mode === 'solo' && !xIsNext)) return;
     handleMove(i);
   };
 
-  // 実際にマスを埋める処理
   const handleMove = (i) => {
     const nextSquares = squares.slice();
     nextSquares[i] = xIsNext ? 'X' : 'O';
